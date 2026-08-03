@@ -87,6 +87,25 @@ export interface Booking {
   notified15Min?: boolean;
   hasReviewed?: boolean;
   review?: Review;
+  paymentMethod?: 'wallet' | 'upi' | 'card' | 'cash';
+  paymentTxnId?: string;
+}
+
+export interface WalletTransaction {
+  id: string;
+  type: 'credit' | 'debit';
+  amount: number;
+  description: string;
+  timestamp: string; // ISO date string
+  paymentMethod: 'upi' | 'card' | 'netbanking' | 'wallet_balance' | 'payout' | 'cash';
+  status: 'success' | 'failed' | 'pending';
+  referenceId: string;
+  spotTitle?: string;
+}
+
+export interface UserWallet {
+  balance: number;
+  transactions: WalletTransaction[];
 }
 
 export interface UserStats {

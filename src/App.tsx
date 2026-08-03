@@ -3,6 +3,8 @@ import {
   ParkingSpot,
   Booking,
   UserStats,
+  UserWallet,
+  WalletTransaction,
   Language,
   SpotType,
   VehicleCategory,
@@ -15,6 +17,8 @@ import {
   saveBookings,
   getStoredUserStats,
   saveUserStats,
+  getStoredWallet,
+  saveWallet,
 } from './utils/storage';
 import { Navbar } from './components/Navbar';
 import { ParkingMap } from './components/ParkingMap';
@@ -25,6 +29,7 @@ import { ReportStatusModal } from './components/ReportStatusModal';
 import { AIAssistantDrawer } from './components/AIAssistantDrawer';
 import { UserBookingsModal } from './components/UserBookingsModal';
 import { QRVerificationModal } from './components/QRVerificationModal';
+import { PaymentWalletModal } from './components/PaymentWalletModal';
 import { ToastNotification } from './components/ToastNotification';
 import { checkUpcomingBookingReminders } from './utils/notifications';
 import {
@@ -75,6 +80,22 @@ export default function App() {
   });
   const [isLocating, setIsLocating] = useState<boolean>(false);
 
+  // Wallet & Payment Gateway States
+  const [wallet, setWallet] = useState<UserWallet>({
+    balance: 500,
+    transactions: [],
+  });
+  const [isWalletModalOpen, setIsWalletModalOpen] = useState<boolean>(false);
+  const [walletModalMode, setWalletModalMode] = useState<'wallet_manage' | 'booking_checkout'>('wallet_manage');
+  const [checkoutTarget, setCheckoutTarget] = useState<{
+    spot: ParkingSpot;
+    totalAmount: number;
+    durationHours: number;
+    vehicleNumber: string;
+    vehicleType: string;
+    startTime: string;
+  } | undefined>(undefined);
+
   // Active view & modals
   const [mobileView, setMobileView] = useState<'map' | 'list'>('list');
   const [selectedSpot, setSelectedSpot] = useState<ParkingSpot | null>(null);
@@ -90,10 +111,12 @@ export default function App() {
     const loadedSpots = getStoredSpots();
     const loadedBookings = getStoredBookings();
     const loadedStats = getStoredUserStats();
+    const loadedWallet = getStoredWallet();
 
     setSpots(loadedSpots);
     setBookings(loadedBookings);
     setUserStats(loadedStats);
+    setWallet(loadedWallet);
   }, []);
 
   // Periodic check for upcoming booking reminders (15 mins before start time)
@@ -133,6 +156,115 @@ export default function App() {
   const updateUserStatsState = (newStats: UserStats) => {
     setUserStats(newStats);
     saveUserStats(newStats);
+  };
+
+  const updateWalletState = (newWallet: UserWallet) => {
+    setWallet(newWallet);
+    saveWallet(newWallet);
+  };
+
+  const handleLoadWallet = async (amount: number, method: 'upi' | 'card' | 'netbanking') => {
+    const newTxn: WalletTransaction = {
+      id: `txn-${Date.now()}`,
+      type: 'credit',
+      amount,
+      description: `Wallet Recharge via ${method.toUpperCase()}`,
+      timestamp: new Date().toISOString(),
+      paymentMethod: method,
+      status: 'success',
+      referenceId: `TXN-PARK-${Math.floor(100000 + Math.random() * 900000)}`,
+    };
+    const updatedWallet: UserWallet = {
+      balance: wallet.balance + amount,
+      transactions: [newTxn, ...wallet.transactions],
+    };
+    updateWalletState(updatedWallet);
+    setToastMessage(
+      language === 'hi'
+        ? `₹${amount} वॉलेट में सफलतापूर्वक जोड़े गए!`
+        : `₹${amount} loaded into ParkShare Wallet!`
+    );
+  };
+
+  const handleTriggerPaymentCheckout = (bookingDetails: {
+    spot: ParkingSpot;
+    totalAmount: number;
+    durationHours: number;
+    vehicleNumber: string;
+    vehicleType: string;
+    startTime: string;
+  }) => {
+    setCheckoutTarget(bookingDetails);
+    setWalletModalMode('booking_checkout');
+    setIsWalletModalOpen(true);
+  };
+
+  const handleConfirmBookingPayment = (
+    paymentMethod: 'wallet' | 'upi' | 'card' | 'cash',
+    txnId: string
+  ) => {
+    if (!checkoutTarget) return;
+
+    // Create booking
+    const newBooking: Booking = {
+      id: `bk-${Date.now()}`,
+      spotId: checkoutTarget.spot.id,
+      spotTitle: language === 'hi' && checkoutTarget.spot.titleHi ? checkoutTarget.spot.titleHi : checkoutTarget.spot.title,
+      spotAddress: checkoutTarget.spot.address,
+      vehicleNumber: checkoutTarget.vehicleNumber,
+      vehicleType: checkoutTarget.vehicleType as VehicleCategory,
+      startTime: checkoutTarget.startTime,
+      durationHours: checkoutTarget.durationHours,
+      totalAmount: checkoutTarget.totalAmount,
+      status: 'active',
+      qrCode: `PARKSHARE-TICKET-${checkoutTarget.spot.id}-${Date.now()}`,
+      hostPhone: checkoutTarget.spot.hostInfo?.phone,
+      paymentMethod,
+      paymentTxnId: txnId,
+    };
+
+    // Update wallet balance if paid with wallet
+    if (paymentMethod === 'wallet') {
+      const debitTxn: WalletTransaction = {
+        id: `txn-${Date.now()}`,
+        type: 'debit',
+        amount: checkoutTarget.totalAmount,
+        description: `Booking Payment: ${checkoutTarget.spot.title}`,
+        timestamp: new Date().toISOString(),
+        paymentMethod: 'wallet_balance',
+        status: 'success',
+        referenceId: txnId,
+        spotTitle: checkoutTarget.spot.title,
+      };
+      const updatedWallet: UserWallet = {
+        balance: Math.max(0, wallet.balance - checkoutTarget.totalAmount),
+        transactions: [debitTxn, ...wallet.transactions],
+      };
+      updateWalletState(updatedWallet);
+    }
+
+    // Update bookings state
+    updateBookingsState([newBooking, ...bookings]);
+
+    // Decrease vacant spots
+    const updatedSpots = spots.map((s) => {
+      if (s.id === checkoutTarget.spot.id) {
+        return {
+          ...s,
+          vacantSpots: Math.max(0, s.vacantSpots - 1),
+        };
+      }
+      return s;
+    });
+    updateSpotsState(updatedSpots);
+
+    // Close spot detail modal & open toast
+    setSelectedSpot(null);
+    setToastMessage(
+      language === 'hi'
+        ? 'भुगतान सफल! पार्किंग स्लॉट रिज़र्व हो गया। पास देखें'
+        : 'Payment successful! Reservation pass created in My Bookings'
+    );
   };
 
   const handleDetectLocation = async () => {
@@ -394,6 +526,11 @@ export default function App() {
         onOpenAIDrawer={() => setIsAIDrawerOpen(true)}
         onOpenUserBookings={() => setIsUserBookingsOpen(true)}
         onOpenQRScanner={() => setIsQRScannerOpen(true)}
+        onOpenWallet={() => {
+          setWalletModalMode('wallet_manage');
+          setIsWalletModalOpen(true);
+        }}
+        walletBalance={wallet.balance}
         userStats={userStats}
       />
 
@@ -693,12 +830,25 @@ export default function App() {
       <SpotDetailModal
         spot={selectedSpot}
         language={language}
+        walletBalance={wallet.balance}
         onClose={() => setSelectedSpot(null)}
         onBookSpot={handleBookSpot}
         onOpenReportModal={(s) => {
           setSelectedSpot(null);
           setReportingSpot(s);
         }}
+        onOpenPaymentCheckout={handleTriggerPaymentCheckout}
+      />
+
+      <PaymentWalletModal
+        isOpen={isWalletModalOpen}
+        mode={walletModalMode}
+        wallet={wallet}
+        language={language}
+        bookingDetails={checkoutTarget}
+        onClose={() => setIsWalletModalOpen(false)}
+        onLoadWallet={handleLoadWallet}
+        onConfirmPayment={handleConfirmBookingPayment}
       />
 
       <HostSpotModal

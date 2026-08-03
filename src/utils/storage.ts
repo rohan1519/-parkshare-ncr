@@ -1,9 +1,10 @@
-import { ParkingSpot, Booking, UserStats, CrowdReport } from '../types';
+import { ParkingSpot, Booking, UserStats, UserWallet, WalletTransaction } from '../types';
 import { initialParkingSpots } from '../data/initialParkingSpots';
 
 const SPOTS_STORAGE_KEY = 'parkshare_ncr_spots_v1';
 const BOOKINGS_STORAGE_KEY = 'parkshare_ncr_bookings_v1';
 const STATS_STORAGE_KEY = 'parkshare_ncr_user_stats_v1';
+const WALLET_STORAGE_KEY = 'parkshare_ncr_wallet_v1';
 
 export function getStoredSpots(): ParkingSpot[] {
   try {
@@ -92,6 +93,45 @@ export function saveUserStats(stats: UserStats): void {
     localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(stats));
   } catch (err) {
     console.error('Error saving user stats:', err);
+  }
+}
+
+export function getStoredWallet(): UserWallet {
+  try {
+    const raw = localStorage.getItem(WALLET_STORAGE_KEY);
+    if (!raw) {
+      const initialWallet: UserWallet = {
+        balance: 500,
+        transactions: [
+          {
+            id: 'txn-welcome-01',
+            type: 'credit',
+            amount: 500,
+            description: 'ParkShare Welcome Bonus Credit',
+            timestamp: new Date(Date.now() - 3600000 * 24 * 2).toISOString(),
+            paymentMethod: 'payout',
+            status: 'success',
+            referenceId: 'TXN-PARK-INIT-500',
+          },
+        ],
+      };
+      localStorage.setItem(WALLET_STORAGE_KEY, JSON.stringify(initialWallet));
+      return initialWallet;
+    }
+    return JSON.parse(raw);
+  } catch (err) {
+    return {
+      balance: 500,
+      transactions: [],
+    };
+  }
+}
+
+export function saveWallet(wallet: UserWallet): void {
+  try {
+    localStorage.setItem(WALLET_STORAGE_KEY, JSON.stringify(wallet));
+  } catch (err) {
+    console.error('Error saving wallet state:', err);
   }
 }
 

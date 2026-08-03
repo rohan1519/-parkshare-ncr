@@ -1,5 +1,5 @@
 import React from 'react';
-import { ParkingSquare, PlusCircle, Bot, Award, Globe, Ticket, Navigation, ShieldCheck, QrCode } from 'lucide-react';
+import { ParkingSquare, PlusCircle, Bot, Award, Globe, Ticket, Navigation, ShieldCheck, QrCode, Wallet } from 'lucide-react';
 import { Language, UserStats } from '../types';
 
 interface NavbarProps {
@@ -11,6 +11,8 @@ interface NavbarProps {
   onOpenAIDrawer: () => void;
   onOpenUserBookings: () => void;
   onOpenQRScanner?: () => void;
+  onOpenWallet?: () => void;
+  walletBalance?: number;
   userStats: UserStats;
 }
 
@@ -23,6 +25,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenAIDrawer,
   onOpenUserBookings,
   onOpenQRScanner,
+  onOpenWallet,
+  walletBalance = 500,
   userStats,
 }) => {
   const cities = [
@@ -101,6 +105,18 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Action Bar & Stats */}
           <div className="flex items-center justify-between md:justify-end space-x-2 pt-2 md:pt-0 border-t md:border-t-0 border-slate-800">
             
+            {/* Wallet Balance Badge */}
+            <button
+              id="user-wallet-badge"
+              type="button"
+              onClick={onOpenWallet}
+              className="bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 px-3 py-1.5 rounded-lg text-xs text-emerald-300 font-bold flex items-center space-x-1.5 transition-all shadow-sm active:scale-95"
+              title="ParkShare Wallet - Load money or view payment history"
+            >
+              <Wallet className="w-4 h-4 text-emerald-400" />
+              <span>₹{walletBalance.toFixed(0)}</span>
+            </button>
+
             {/* Karma Badge */}
             <div
               id="user-karma-badge"

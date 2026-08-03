@@ -1,6 +1,6 @@
 import React from 'react';
 import { ParkingSpot, Language } from '../types';
-import { MapPin, ShieldCheck, Zap, Clock, Users, ArrowRight, Radio, Car, Bike, Sparkles, Navigation, ExternalLink, Star } from 'lucide-react';
+import { MapPin, ShieldCheck, Zap, Clock, Users, ArrowRight, Radio, Car, Bike, Sparkles, Navigation, ExternalLink, Star, ShieldAlert, Video, Lock } from 'lucide-react';
 
 interface ParkingCardProps {
   spot: ParkingSpot;
@@ -20,6 +20,12 @@ export const ParkingCard: React.FC<ParkingCardProps> = ({
   const isVacant = spot.vacantSpots > 0;
   const vacancyPercent = Math.min(100, Math.round((spot.vacantSpots / spot.totalSpots) * 100));
   const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${spot.coordinates.lat},${spot.coordinates.lng}`;
+
+  // Check if spot has security features (CCTV, Guard, Gated, Security)
+  const securityFeatureMatch = spot.features?.find(f =>
+    /cctv|guard|security|gated|surveillance/i.test(f)
+  );
+  const hasSecurity = Boolean(securityFeatureMatch);
 
   // Determine indicator color based on percentage
   let statusColorClass = 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30';
@@ -86,6 +92,18 @@ export const ParkingCard: React.FC<ParkingCardProps> = ({
             <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-600 text-white shadow-md flex items-center space-x-1 border border-emerald-400">
               <span>🟢</span>
               <span>{language === 'hi' ? 'फ्री स्ट्रीट पार्किंग' : 'Free Street'}</span>
+            </span>
+          )}
+
+          {/* Security Badge Overlay */}
+          {hasSecurity && (
+            <span
+              id={`security-badge-${spot.id}`}
+              className="px-2.5 py-1 rounded-full text-xs font-black bg-cyan-400 text-slate-950 shadow-md border-2 border-slate-900 flex items-center space-x-1 font-mono uppercase"
+              title={`Secured Location (${securityFeatureMatch})`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-slate-950 fill-cyan-400 stroke-[2.5]" />
+              <span>{language === 'hi' ? 'सुरक्षित (CCTV/गार्ड)' : 'SECURED'}</span>
             </span>
           )}
 
@@ -212,6 +230,12 @@ export const ParkingCard: React.FC<ParkingCardProps> = ({
               <span className="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30 flex items-center space-x-1 font-semibold" title="EV Charging Point">
                 <Zap className="w-3 h-3 text-amber-400" />
                 <span className="text-[10px]">EV</span>
+              </span>
+            )}
+            {hasSecurity && (
+              <span className="px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 flex items-center space-x-1 font-semibold" title={`Secured: ${securityFeatureMatch}`}>
+                <Video className="w-3 h-3 text-cyan-400" />
+                <span className="text-[10px] uppercase">{securityFeatureMatch?.includes('CCTV') ? 'CCTV' : 'GUARD'}</span>
               </span>
             )}
           </div>

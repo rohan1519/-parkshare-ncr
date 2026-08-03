@@ -8,17 +8,28 @@ import { requestBrowserNotificationPermission } from '../utils/notifications';
 interface SpotDetailModalProps {
   spot: ParkingSpot | null;
   language: Language;
+  walletBalance?: number;
   onClose: () => void;
   onBookSpot: (booking: Booking) => void;
   onOpenReportModal: (spot: ParkingSpot) => void;
+  onOpenPaymentCheckout?: (bookingDetails: {
+    spot: ParkingSpot;
+    totalAmount: number;
+    durationHours: number;
+    vehicleNumber: string;
+    vehicleType: string;
+    startTime: string;
+  }) => void;
 }
 
 export const SpotDetailModal: React.FC<SpotDetailModalProps> = ({
   spot,
   language,
+  walletBalance = 500,
   onClose,
   onBookSpot,
   onOpenReportModal,
+  onOpenPaymentCheckout,
 }) => {
   if (!spot) return null;
 
@@ -27,7 +38,7 @@ export const SpotDetailModal: React.FC<SpotDetailModalProps> = ({
   const [durationHours, setDurationHours] = useState(2);
   const [arrivalTimeOffsetMinutes, setArrivalTimeOffsetMinutes] = useState(15);
   const [enablePreAlert, setEnablePreAlert] = useState(true);
-  const [paymentMode, setPaymentMode] = useState<'upi' | 'cash'>('upi');
+  const [paymentMode, setPaymentMode] = useState<'wallet' | 'upi' | 'cash'>('wallet');
   const [isConfirmed, setIsConfirmed] = useState(false);
   const [confirmedBooking, setConfirmedBooking] = useState<Booking | null>(null);
 
@@ -42,6 +53,18 @@ export const SpotDetailModal: React.FC<SpotDetailModalProps> = ({
     }
 
     const calculatedStartTime = new Date(Date.now() + arrivalTimeOffsetMinutes * 60 * 1000).toISOString();
+
+    if (onOpenPaymentCheckout) {
+      onOpenPaymentCheckout({
+        spot,
+        totalAmount: totalPrice,
+        durationHours,
+        vehicleNumber: vehicleNumber.toUpperCase(),
+        vehicleType,
+        startTime: calculatedStartTime,
+      });
+      return;
+    }
 
     const newBooking: Booking = {
       id: `bk-${Date.now()}`,
@@ -417,33 +440,50 @@ export const SpotDetailModal: React.FC<SpotDetailModalProps> = ({
                 </div>
 
                 {/* Payment Option */}
-                <div className="flex items-center justify-between pt-2 border-t-2 border-slate-900">
-                  <div>
-                    <span className="text-xs font-black uppercase text-slate-700 block">{language === 'hi' ? 'कुल भुगतान' : 'Total Payable'}</span>
-                    <span className="text-xl font-black text-green-700">
-                      {totalPrice === 0 ? 'FREE' : `₹${totalPrice}`}
+                <div className="space-y-2 pt-2 border-t-2 border-slate-900">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="text-xs font-black uppercase text-slate-700 block">{language === 'hi' ? 'कुल भुगतान' : 'Total Payable'}</span>
+                      <span className="text-xl font-black text-green-700">
+                        {totalPrice === 0 ? 'FREE' : `₹${totalPrice}`}
+                      </span>
+                    </div>
+
+                    <span className="text-xs font-mono font-bold text-slate-800 bg-emerald-200 px-2 py-1 border border-slate-900">
+                      💳 Wallet Balance: ₹{walletBalance}
                     </span>
                   </div>
 
-                  <div className="flex items-center space-x-2">
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMode('wallet')}
+                      className={`py-2 px-1 text-center text-xs font-black border-2 border-slate-900 transition-all ${
+                        paymentMode === 'wallet'
+                          ? 'bg-emerald-400 text-slate-950 shadow-[2px_2px_0px_0px_rgba(15,23,42,1)]'
+                          : 'bg-white text-slate-700 shadow-[1px_1px_0px_0px_rgba(15,23,42,1)]'
+                      }`}
+                    >
+                      💳 Wallet Pay
+                    </button>
                     <button
                       type="button"
                       onClick={() => setPaymentMode('upi')}
-                      className={`px-3 py-1.5 text-xs font-black border-2 border-slate-900 ${
+                      className={`py-2 px-1 text-center text-xs font-black border-2 border-slate-900 transition-all ${
                         paymentMode === 'upi'
-                          ? 'bg-blue-400 text-slate-900 shadow-[2px_2px_0px_0px_rgba(15,23,42,1)]'
-                          : 'bg-white text-slate-700 shadow-[2px_2px_0px_0px_rgba(15,23,42,1)]'
+                          ? 'bg-blue-400 text-slate-950 shadow-[2px_2px_0px_0px_rgba(15,23,42,1)]'
+                          : 'bg-white text-slate-700 shadow-[1px_1px_0px_0px_rgba(15,23,42,1)]'
                       }`}
                     >
-                      📱 UPI / GPay
+                      📱 UPI / Card
                     </button>
                     <button
                       type="button"
                       onClick={() => setPaymentMode('cash')}
-                      className={`px-3 py-1.5 text-xs font-black border-2 border-slate-900 ${
+                      className={`py-2 px-1 text-center text-xs font-black border-2 border-slate-900 transition-all ${
                         paymentMode === 'cash'
-                          ? 'bg-green-400 text-slate-900 shadow-[2px_2px_0px_0px_rgba(15,23,42,1)]'
-                          : 'bg-white text-slate-700 shadow-[2px_2px_0px_0px_rgba(15,23,42,1)]'
+                          ? 'bg-amber-400 text-slate-950 shadow-[2px_2px_0px_0px_rgba(15,23,42,1)]'
+                          : 'bg-white text-slate-700 shadow-[1px_1px_0px_0px_rgba(15,23,42,1)]'
                       }`}
                     >
                       💵 Pay at Spot
@@ -455,13 +495,13 @@ export const SpotDetailModal: React.FC<SpotDetailModalProps> = ({
                 <button
                   type="submit"
                   disabled={spot.vacantSpots <= 0}
-                  className="w-full py-3 bg-green-400 hover:bg-green-300 disabled:bg-slate-300 disabled:text-slate-500 text-slate-900 font-black text-sm uppercase border-2 border-slate-900 shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] transition-all flex items-center justify-center space-x-2 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+                  className="w-full py-3.5 bg-green-400 hover:bg-green-300 disabled:bg-slate-300 disabled:text-slate-500 text-slate-900 font-black text-sm uppercase border-2 border-slate-900 shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] transition-all flex items-center justify-center space-x-2 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
                 >
-                  <CheckCircle2 className="w-5 h-5" />
+                  <CreditCard className="w-5 h-5" />
                   <span>
                     {spot.vacantSpots <= 0
                       ? language === 'hi' ? 'पार्किंग अभी फुल है' : 'Spot Currently Full'
-                      : language === 'hi' ? `₹${totalPrice} में अभी बुक करें` : `Confirm Reservation (₹${totalPrice})`}
+                      : language === 'hi' ? `₹${totalPrice} भुगतान करें (Payment Gateway)` : `Proceed to Payment Gateway (₹${totalPrice})`}
                   </span>
                 </button>
               </form>
