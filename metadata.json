@@ -1,0 +1,6 @@
+{
+  "name": "ParkShare NCR - Crowdsourced Parking & Spot Rental",
+  "description": "Real-time crowdsourced parking finder and private spot rental platform for Ghaziabad, Delhi-NCR & Indian cities with AI assistant.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
